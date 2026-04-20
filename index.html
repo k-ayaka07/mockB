@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <base target="_top">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <style>
+      /* --- デザイン設定 --- */
+      body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background-color: #f5f5f7; margin: 0; padding: 0; color: #444; }
+      .header { background-color: #004a99; color: white; padding: 12px 16px; font-weight: bold; position: sticky; top: 0; z-index: 100; box-shadow: 0 1px 2px rgba(0,0,0,0.1); }
+      .app-title-row { background-color: #f5f5f7; padding: 24px 16px 12px 16px; }
+      .app-title-row .title-text { font-size: 20px; font-weight: bold; color: #222; }
+      .section-header { background: #f5f5f7; color: #86868b; font-size: 12px; font-weight: bold; padding: 12px 16px; border-top: 1px solid #e5e5ea; border-bottom: 1px solid #e5e5ea; display: flex; justify-content: space-between; align-items: center; cursor: pointer; }
+      .section-header::after { content: '▲'; font-size: 9px; transition: 0.3s; opacity: 0.5; }
+      .section-header.collapsed::after { transform: rotate(180deg); }
+      .section-content.hidden { display: none; }
+      .data-row { padding: 14px 16px; border-bottom: 1px solid #f2f2f2; background-color: white; box-sizing: border-box; width: 100%; position: relative; }
+      .label { font-size: 11px; color: #999; margin-bottom: 5px; }
+      
+      .input-field, .select-field, .textarea-field { width: 100%; box-sizing: border-box; border: 1px solid #d1d1d6; border-radius: 8px; padding: 12px; font-size: 15px; background-color: #fff; outline: none; font-family: inherit; }
+      .select-wrapper { position: relative; width: 100%; display: block; }
+      .select-wrapper::after { content: '▼'; font-size: 10px; color: #bbb; position: absolute; right: 12px; top: 50%; transform: translateY(-50%); pointer-events: none; }
+      .select-field { -webkit-appearance: none; -moz-appearance: none; appearance: none; padding-right: 30px; }
+      .textarea-field { min-height: 85px; resize: none; margin-top: 6px; }
+
+      .chip-scroll-container { display: none; overflow-x: auto; white-space: nowrap; padding: 10px 0 14px 0; -webkit-overflow-scrolling: touch; }
+      .chip-scroll-container::-webkit-scrollbar { display: none; }
+      .s-chip { display: inline-block; background: #fff; color: #5d98d4; border: 1.5px solid #5d98d4; border-radius: 20px; padding: 7px 16px; font-size: 13px; font-weight: bold; margin-right: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.05); }
+      .s-chip:active { background: #5d98d4; color: #fff; }
+      .s-chip.hidden { display: none; }
+      .other-input-container { display: none; margin-top: 10px; border-left: 3px solid #5d98d4; padding-left: 10px; }
+
+      .report-card { margin: 20px 12px; background: white; border-radius: 14px; border: 1px solid #e5e5ea; box-shadow: 0 3px 10px rgba(0,0,0,0.05); overflow: hidden; }
+      .card-header { background: #5d98d4; color: white; padding: 10px 16px; font-size: 13px; font-weight: bold; display: flex; justify-content: space-between; align-items: center; }
+      .remove-btn { background: rgba(255,255,255,0.2); color: white; border: none; padding: 4px 10px; border-radius: 6px; font-size: 11px; cursor: pointer; }
+      
+      .add-group-btn, .upload-btn { display: flex; align-items: center; justify-content: center; background-color: #fff; color: #5d98d4; border: 1.2px dashed #5d98d4; border-radius: 8px; padding: 12px; width: calc(100% - 32px); font-size: 14px; font-weight: bold; cursor: pointer; margin: 12px 16px; }
+      .preview-area { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 16px 16px 16px; }
+      .preview-img { width: 75px; height: 75px; object-fit: cover; border-radius: 6px; border: 1px solid #eee; }
+
+      .detail-btn { display: block; width: calc(100% - 32px); background: #eb9e4f; color: white; border: none; padding: 14px; font-weight: bold; border-radius: 12px; margin: 12px 16px; text-align: center; font-size: 15px; }
+      .action-btn { padding: 14px; text-align: center; font-weight: bold; cursor: pointer; border-radius: 12px; font-size: 15px; margin: 12px 16px; color: white; background: #5d98d4; }
+      .btn-green { background: #6bb076; }
+    </style>
+  </head>
+  <body>
+    <div class="header">作業中 (改修案B)</div>
+    <div id="app"></div>
+
+    <script src="mockdata.js"></script>
+    <script>
+      let gMasters = {};
+      let gMapping = {};
+      let gPlaceList = [];
+      
+      // ★ Excel データを読み込み
+      const mockData = {
+        items: [
+          { isVisible: 'ON', name: '現場情報', value: '' },
+          { isVisible: 'ON', name: '現場名称', value: '〇〇システムズ - 営業所' },
+          { isVisible: 'ON', name: '現場住所', value: '東京都渋谷区〇〇ビル' },
+          { isVisible: 'ON', name: '法人情報', value: '' },
+          { isVisible: 'ON', name: '法人名', value: '〇〇システムズ株式会社' },
+          { isVisible: 'ON', name: '顧客情報', value: '' },
+          { isVisible: 'ON', name: '顧客名', value: '山田太郎' },
+          { isVisible: 'ON', name: '顧客電話', value: '090-1234-5678' },
+          { isVisible: 'ON', name: '作業情報', value: '' },
+          { isVisible: 'ON', name: '作業種別', value: 'メンテナンス' },
+          { isVisible: 'ON', name: '詳細情報の表示', value: '' },
+          { isVisible: 'OFF', name: '詳細事項1', value: 'これは詳細情報です' },
+          { isVisible: 'OFF', name: '詳細事項2', value: '折りたたまれています' },
+          { isVisible: 'ON', name: '作業詳細', value: '' },
+          { isVisible: 'ON', name: '見積書', value: '' },
+          { isVisible: 'ON', name: 'サービス書', value: '' },
+          { isVisible: 'ON', name: '報告情報', value: '' },
+          { isVisible: 'ON', name: '作業詳細情報を更新する', value: '' },
+          { isVisible: 'ON', name: '作業情報を更新する', value: '' },
+          { isVisible: 'ON', name: '見積書を登録する', value: '' },
+          { isVisible: 'ON', name: 'サービス書を登録する', value: '' },
+          { isVisible: 'ON', name: '報告情報を更新する', value: '' }
+        ],
+        masters: mockDataFromExcel.masters,
+        mapping: mockDataFromExcel.mapping,
+        placeList: mockDataFromExcel.placeList
+      };
+
+      // モックデータを読み込み
+      gMasters = mockData.masters;
+      gMapping = mockData.mapping;
+      gPlaceList = mockData.placeList;
+      renderApp(mockData.items);
+
+      function renderApp(items) {
+        const app = document.getElementById('app');
+        const frag = document.createDocumentFragment();
+        let detailsArea = null; let activeContent = null; let isReportSection = false;
+        const headerNames = ['現場情報', '法人情報', '顧客情報', '作業情報', '見積書', 'サービス書', '報告情報'];
+
+        items.forEach(item => {
+          const parent = (item.isVisible === 'ON') ? frag : (detailsArea || frag);
+          if (item.name === '作業詳細') {
+            const div = document.createElement('div'); div.className = 'app-title-row';
+            div.innerHTML = `<div class="title-text">${item.name}</div>`;
+            parent.appendChild(div); return;
+          }
+          if (item.name === '詳細情報の表示') {
+            const btn = document.createElement('button'); btn.className = 'detail-btn'; btn.textContent = '詳細情報の表示 ▼';
+            detailsArea = document.createElement('div'); detailsArea.className = 'section-content hidden';
+            btn.onclick = () => {
+              detailsArea.classList.toggle('hidden');
+              btn.textContent = detailsArea.classList.contains('hidden') ? '詳細情報の表示 ▼' : '詳細情報を閉じる ▲';
+            };
+            frag.appendChild(btn); frag.appendChild(detailsArea); return;
+          }
+          if (['作業詳細情報を更新する', '作業情報を更新する', '見積書を登録する', 'サービス書を登録する', '報告情報を更新する'].includes(item.name)) {
+            const btn = document.createElement('div'); btn.className = `action-btn ${item.name.includes('詳細') ? 'btn-green' : ''}`;
+            btn.textContent = item.name; parent.appendChild(btn); return;
+          }
+          if (headerNames.includes(item.name)) {
+            const head = document.createElement('div'); head.className = 'section-header'; head.textContent = item.name;
+            const cont = document.createElement('div'); cont.className = 'section-content';
+            if (['現場情報', '法人情報', '顧客情報'].includes(item.name)) { head.classList.add('collapsed'); cont.classList.add('hidden'); }
+            head.onclick = () => { head.classList.toggle('collapsed'); cont.classList.toggle('hidden'); };
+            parent.appendChild(head); parent.appendChild(cont);
+            if (item.name === '報告情報') { renderReportB(cont); isReportSection = true; } 
+            else { activeContent = cont; isReportSection = false; }
+            return;
+          }
+          if (item.name && item.name !== "" && !isReportSection) {
+            const row = document.createElement('div'); row.className = 'data-row';
+            row.innerHTML = `<div class="label">${item.name}</div><div class="value">${item.value || '　'}</div>`;
+            (activeContent || parent).appendChild(row);
+          }
+        });
+        app.innerHTML = "";
+        app.appendChild(frag);
+      }
+
+      function renderReportB(container) {
+        addStatic(container, '作業開始日時', '6/15 (月) 10:19');
+        addStatic(container, '完了日時', '設定なし');
+        const cardArea = document.createElement('div');
+        addFullSet(container, true);
+        container.appendChild(cardArea);
+        const addBtn = document.createElement('div'); addBtn.className = 'add-group-btn'; addBtn.textContent = '＋ 別の報告を追加';
+        addBtn.onclick = () => addFullSet(cardArea, false);
+        container.appendChild(addBtn);
+        buildField(container, '作業完了報告備考', 'textarea');
+        buildField(container, '二次対応ステータス状態', 'select');
+        buildField(container, '次ステータス期限日', 'date');
+        
+        const pRow = document.createElement('div'); pRow.className = 'data-row'; pRow.innerHTML = '<div class="label">写真撮影</div>';
+        ['作業前', '作業中', '作業後', 'その他'].forEach(p => {
+          const btn = document.createElement('button'); btn.className = 'upload-btn'; btn.innerHTML = `📷 ${p}の写真を添付`;
+          const input = document.createElement('input'); input.type = 'file'; input.accept = 'image/*'; input.style.display = 'none';
+          const prev = document.createElement('div'); prev.className = 'preview-area';
+          btn.onclick = () => input.click();
+          input.onchange = (e) => previewFile(e.target, prev);
+          pRow.appendChild(btn); pRow.appendChild(input); pRow.appendChild(prev);
+        });
+        container.appendChild(pRow);
+      }
+
+      function addFullSet(parent, isFirst) {
+        let target = parent;
+        if (!isFirst) {
+          const card = document.createElement('div'); card.className = 'report-card';
+          card.innerHTML = `<div class="card-header"><span>報告セット</span><button class="remove-btn" onclick="this.closest('.report-card').remove()">削除</button></div>`;
+          parent.appendChild(card); target = card;
+        }
+
+        buildField(target, '現場状況', 'select');
+        const fGrp = document.createElement('div'); fGrp.style.display = 'none';
+        const cGrp = document.createElement('div'); cGrp.style.display = 'none';
+        buildField(target, 'トラブル解消有無', 'select', (v) => {
+          const s = (v === '未改善'); fGrp.style.display = s ? 'block' : 'none'; cGrp.style.display = s ? 'block' : 'none';
+        });
+
+        // --- 連動エンジン設定 ---
+        const comboLoc   = buildChipSearchCombo(target, '場所', null);
+        const comboEquip = buildChipSearchCombo(target, '設備', '場所');
+        const comboPart  = buildChipSearchCombo(target, '部位', '設備');
+        const comboSymp  = buildChipSearchCombo(target, '症状', '設備');
+        const comboCause = buildChipSearchCombo(target, '原因', '設備');
+
+        // ★ 追加：経年劣化判断理由の出し分けロジック
+        const reasonRow = buildField(target, '経年劣化と判断した理由', 'textarea');
+        reasonRow.style.display = 'none';
+
+        comboLoc.onConfirm = (val) => { 
+          comboEquip.updateChoices(val, '設備'); 
+          comboPart.reset(); comboSymp.reset(); comboCause.reset(); 
+        };
+        
+        // ★ 改善：設備が確定した際、部位・症状・原因の候補をセット
+        comboEquip.onConfirm = (val) => { 
+          comboPart.updateChoices(val, '部位'); 
+          comboSymp.updateChoices(val, '症状'); 
+          comboCause.updateChoices(val, '原因'); 
+        };
+
+        // ★ 追加：部位が確定した際、もし症状がまだ空なら再度設備に紐づく症状を促す（または部位に紐づく症状を出す）
+        comboPart.onConfirm = (val) => {
+           // 部位に紐づく症状がある場合はここで更新も可能（マスタ次第）
+           // comboSymp.updateChoices(val, '症状'); 
+        };
+
+        // ★ 追加：原因で「経年劣化」を選んだ時だけ入力欄を表示
+        comboCause.onConfirm = (val) => {
+          reasonRow.style.display = (val === '経年劣化') ? 'block' : 'none';
+        };
+
+        buildField(target, '作業内容', 'textarea');
+        ['[既設品]メーカー名', '[既設品]品番・型番', '[既設品]製造年月日'].forEach(f => buildField(target, f, 'text'));
+        
+        target.appendChild(fGrp);
+        const pR = buildField(fGrp, '交換が必要な部品名', 'textarea'); pR.style.display = 'none';
+        const nR = buildField(fGrp, '部品交換不可理由', 'textarea'); nR.style.display = 'none';
+        const oR = buildField(fGrp, '必要な対応詳細', 'textarea'); oR.style.display = 'none';
+        const futureQ = buildField(fGrp, '今後の必要な対応', 'select', (v) => {
+          pR.style.display = v.includes('部品交換') ? 'block' : 'none';
+          nR.style.display = v === '本体交換' ? 'block' : 'none';
+          oR.style.display = v === 'その他' ? 'block' : 'none';
+        });
+        fGrp.insertBefore(futureQ, pR);
+
+        target.appendChild(cGrp);
+        const imR = buildField(cGrp, '不可理由', 'textarea'); imR.style.display = 'none';
+        const continueQ = buildField(cGrp, '継続対応可否', 'select', (v) => { 
+          imR.style.display = v === '不可' ? 'block' : 'none'; 
+        });
+        cGrp.insertBefore(continueQ, imR);
+      }
+
+      function buildChipSearchCombo(parent, label, parentLabel) {
+        const row = document.createElement('div'); row.className = 'data-row';
+        row.innerHTML = `<div class="label">${label}</div>
+                         <input type="text" class="input-field combo-input" placeholder="${parentLabel ? parentLabel + 'を選択してください' : '入力して検索...'}">
+                         <div class="chip-scroll-container"></div>
+                         <div class="other-input-container">
+                           <div class="label">具体的な${label}を入力</div>
+                           <input type="text" class="input-field other-text" placeholder="詳細を入力してください">
+                         </div>`;
+        const input = row.querySelector('.combo-input');
+        const scroll = row.querySelector('.chip-scroll-container');
+        const otherContainer = row.querySelector('.other-input-container');
+        const otherInput = row.querySelector('.other-text');
+
+        let currentChoices = (label === '場所') ? gPlaceList : (parentLabel ? [] : (gMasters[label] || []));
+        if (currentChoices.length > 0 && !currentChoices.includes('その他')) currentChoices.push('その他');
+
+        const obj = {
+          onConfirm: null,
+          reset: () => { input.value = ""; currentChoices = []; renderChips(); otherContainer.style.display = 'none'; },
+          updateChoices: (parentVal, category) => {
+            input.value = "";
+            currentChoices = (gMapping[parentVal] && gMapping[parentVal][category]) ? gMapping[parentVal][category] : [];
+            if (currentChoices.length > 0 && !currentChoices.includes('その他')) currentChoices.push('その他');
+            renderChips();
+            input.placeholder = currentChoices.length > 0 ? "入力して検索..." : "候補がありません";
+          }
+        };
+
+        const renderChips = () => {
+          scroll.innerHTML = currentChoices.map(o => `<div class="s-chip">${o}</div>`).join('');
+          scroll.querySelectorAll('.s-chip').forEach(chip => {
+            chip.onmousedown = (e) => {
+              e.preventDefault(); const val = chip.textContent; input.value = val; scroll.style.display = 'none';
+              if (val === 'その他') { otherContainer.style.display = 'block'; otherInput.focus(); }
+              else { otherContainer.style.display = 'none'; }
+              if (obj.onConfirm) obj.onConfirm(val);
+            };
+          });
+        };
+        input.oninput = () => { scroll.style.display = 'block'; const val = input.value;
+          scroll.querySelectorAll('.s-chip').forEach(chip => { chip.style.display = chip.textContent.includes(val) ? 'inline-block' : 'none'; });
+        };
+        input.onfocus = () => { if(currentChoices.length > 0) scroll.style.display = 'block'; };
+        input.onblur = () => { setTimeout(() => { if (!currentChoices.includes(input.value)) input.value = ""; scroll.style.display = 'none'; }, 200); };
+        renderChips(); parent.appendChild(row); return obj;
+      }
+
+      function buildField(p, l, t, ch) {
+        const row = document.createElement('div'); row.className = 'data-row';
+        let inner = `<div class="label">${l}</div>`;
+        if (t === 'select') {
+          let opts = `<option value="">選択</option>`;
+          if (gMasters[l]) opts += gMasters[l].map(o => `<option value="${o}">${o}</option>`).join('');
+          inner += `<div class="select-wrapper"><select class="select-field">${opts}</select></div>`;
+        } else if (t === 'textarea') {
+          inner += `<textarea class="textarea-field" placeholder="詳細を入力"></textarea>`;
+        } else if (t === 'date') {
+          inner += `<input type="date" class="input-field">`;
+        } else {
+          inner += `<input type="text" class="input-field" placeholder="情報を入力">`;
+        }
+        row.innerHTML = inner;
+        if (ch) row.querySelector('select').onchange = (e) => ch(e.target.value);
+        p.appendChild(row); return row;
+      }
+      function addStatic(p, l, v) { 
+        const r = document.createElement('div'); r.className = 'data-row'; 
+        r.innerHTML = `<div class="label">${l}</div><div class="value">${v}</div>`; 
+        p.appendChild(r); 
+      }
+      function previewFile(input, area) {
+        area.innerHTML = '';
+        if (input.files && input.files[0]) {
+          const reader = new FileReader();
+          reader.onload = e => { 
+            const img = document.createElement('img'); img.src = e.target.result; 
+            img.className = 'preview-img'; area.appendChild(img); 
+          };
+          reader.readAsDataURL(input.files[0]);
+        }
+      }
+    </script>
+  </body>
+</html>
